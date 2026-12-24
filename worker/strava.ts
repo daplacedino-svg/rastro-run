@@ -138,6 +138,38 @@ export async function listActivities(session: Session, page: number, perPage: nu
   };
 }
 
+const RUN_TYPES = new Set(['Run', 'TrailRun', 'VirtualRun']);
+const RUNS_PER_PAGE = 200; // máximo do Strava
+
+/**
+ * Uma página das corridas de um ano, para a retrospectiva. Usa o desenho resumido que já vem na
+ * lista, então o ano inteiro custa poucas chamadas. Corridas sem GPS (esteira) entram com
+ * `polyline: null`: contam na distância, mas não têm desenho.
+ */
+export async function listYearRuns(session: Session, year: number, page: number) {
+  // um dia de folga de cada lado: o filtro do Strava é em UTC e o ano que vale é o do horário local
+  const after = Date.UTC(year, 0, 1) / 1000 - 86_400;
+  const before = Date.UTC(year + 1, 0, 1) / 1000 + 86_400;
+  const list = await api<SummaryActivity[]>(
+    session,
+    `/athlete/activities?after=${after}&before=${before}&page=${page}&per_page=${RUNS_PER_PAGE}`,
+  );
+  return {
+    // uma página pode vir incompleta sem ser a última: a doc do Strava manda seguir até a vazia
+    hasMore: list.length > 0,
+    runs: list
+      .filter((a) => RUN_TYPES.has(a.sport_type) && a.start_date_local.startsWith(`${year}-`))
+      .map((a) => ({
+        id: a.id,
+        startDateLocal: a.start_date_local,
+        distance: a.distance,
+        movingTime: a.moving_time,
+        elevationGain: a.total_elevation_gain ?? 0,
+        polyline: a.map?.summary_polyline || null,
+      })),
+  };
+}
+
 interface Stream<T> {
   data: T[];
 }

@@ -4,6 +4,7 @@ import { renderNow, type RastroMap } from '../map/create-map';
 import type { Route } from '../track/route';
 import type { RunStats } from '../track/stats';
 import type { Compositor } from './compositor';
+import type { FrameSource } from './frame-source';
 
 /** Tudo o que é preciso para desenhar qualquer quadro do vídeo. */
 export interface Scene {
@@ -31,4 +32,19 @@ export function renderFrameFast(scene: Scene, i: number): void {
   setFrame(scene, i);
   scene.rmap.map.redraw();
   scene.compositor.draw(scene.path, scene.route, i, scene.stats);
+}
+
+export function sceneFrames(scene: Scene): FrameSource {
+  const { map } = scene.rmap;
+  return {
+    canvas: scene.compositor.canvas,
+    total: scene.path.frames.length,
+    renderExact: (i) => renderFrameExact(scene, i),
+    renderFast: (i) => renderFrameFast(scene, i),
+    live: {
+      key: map,
+      subscribe: (onChange) => void map.on('render', onChange),
+      redraw: (i) => scene.compositor.draw(scene.path, scene.route, i, scene.stats),
+    },
+  };
 }

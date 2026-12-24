@@ -1,4 +1,4 @@
-import type { Scene } from '../render/scene';
+import type { FrameSource } from '../render/frame-source';
 import { exportWithMediaRecorder, mediaRecorderMime } from './media-recorder';
 import type { ExportMethod, ExportProgress, ExportResult } from './types';
 import { exportWithWebCodecs, webCodecsSupported } from './webcodecs';
@@ -13,15 +13,15 @@ export async function pickExportMethod(forced?: ExportMethod | null): Promise<Ex
 }
 
 export async function exportVideo(
-  scene: Scene,
+  frames: FrameSource,
   method: ExportMethod,
   onProgress: (p: ExportProgress) => void,
   signal: AbortSignal,
 ): Promise<ExportResult> {
   if (method === 'webcodecs') {
-    const blob = await exportWithWebCodecs(scene, onProgress, signal);
+    const blob = await exportWithWebCodecs(frames, onProgress, signal);
     return { blob, method, extension: 'mp4' };
   }
-  const { blob, mime } = await exportWithMediaRecorder(scene, onProgress, signal);
+  const { blob, mime } = await exportWithMediaRecorder(frames, onProgress, signal);
   return { blob, method, extension: mime.includes('mp4') ? 'mp4' : 'webm' };
 }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e121c" />
+    <meta name="description" content="Todos os percursos do seu ano de corrida num vídeo vertical, mês a mês, com a quilometragem somando. Conecte o Strava e baixe o MP4." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Retrospectiva do ano — rodagem.run</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="logo" href="/" aria-label="rodagem.run — início">rodagem<span>.run</span></a>
+    </header>
+
+    <main class="app">
+      <!-- 1. Conectar e escolher o ano -->
+      <section id="step-setup" class="step">
+        <h1>Seu ano correndo, em vídeo</h1>
+        <p class="lead">Todos os percursos do ano desenhados mês a mês, com a quilometragem somando até o total.</p>
+
+        <section id="strava-box" class="strava-box" hidden>
+          <!-- arte oficial do Strava, sem modificação (regras: developers.strava.com/guidelines) -->
+          <a id="strava-connect" class="strava-connect" href="/api/strava/login?volta=retrospectiva">
+            <img src="/strava/connect-with-strava.svg" alt="Connect with Strava" width="237" height="48" />
+          </a>
+          <div id="strava-connected" hidden>
+            <div class="strava-head">
+              <label id="strava-hello" for="year-select">Escolha o ano:</label>
+              <button id="strava-logout" class="link-btn" type="button">Desconectar</button>
+            </div>
+            <div class="actions">
+              <select id="year-select" class="year-select"></select>
+              <button id="load-year-btn" class="primary-btn" type="button">Criar retrospectiva</button>
+            </div>
+          </div>
+          <picture class="strava-powered">
+            <source srcset="/strava/powered-by-strava-white.svg" media="(prefers-color-scheme: dark)" />
+            <img src="/strava/powered-by-strava-black.svg" alt="Powered by Strava" width="158" height="16" />
+          </picture>
+        </section>
+        <p id="setup-error" class="error" role="alert" hidden></p>
+
+        <button id="sample-btn" class="link-btn" type="button">ver um exemplo</button>
+        <p class="privacy">
+          O vídeo é gerado no seu aparelho. As atividades do Strava passam pelo nosso servidor só para chegar até você,
+          sem ficar guardadas.
+        </p>
+      </section>
+
+      <!-- 2. Prévia / geração / resultado (mesmos ids do index.html: src/ui/studio.ts) -->
+      <section id="step-studio" class="step" hidden>
+        <p id="sample-note" class="tip" hidden>Este é um exemplo com corridas inventadas. Conecte o Strava para ver as suas.</p>
+        <div class="stage-wrap">
+          <div class="stage">
+            <canvas id="preview-canvas" width="1080" height="1920" aria-label="Prévia do vídeo"></canvas>
+            <video id="result-video" playsinline controls loop hidden></video>
+
+            <div id="busy" class="busy" hidden>
+              <div class="busy-card">
+                <div id="stopwatch" class="stopwatch">00:00,0</div>
+                <div id="busy-label" class="busy-label">Preparando…</div>
+                <div class="bar"><div id="busy-bar"></div></div>
+                <div id="busy-detail" class="busy-detail"></div>
+                <button id="cancel-btn" class="ghost-btn" type="button">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="preview-controls" class="controls">
+          <button id="play-btn" class="round-btn" type="button" aria-label="Reproduzir">
+            <svg id="icon-play" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+            <svg id="icon-pause" viewBox="0 0 24 24" width="22" height="22" hidden><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          </button>
+          <input id="scrubber" type="range" min="0" max="749" value="0" aria-label="Posição na prévia" />
+          <span id="time-label" class="time">0,0 s</span>
+        </div>
+
+        <p id="studio-error" class="error" role="alert" hidden></p>
+
+        <div id="actions" class="actions">
+          <button id="export-btn" class="primary-btn" type="button">Gerar vídeo</button>
+        </div>
+
+        <div id="result" class="result" hidden>
+          <div class="actions">
+            <a id="download-btn" class="primary-btn" download="rodagem-run.mp4">Baixar vídeo</a>
+            <button id="share-btn" class="ghost-btn" type="button" hidden>Compartilhar</button>
+          </div>
+          <dl id="result-stats" class="stats"></dl>
+          <button id="back-btn" class="link-btn" type="button">Voltar para a prévia</button>
+        </div>
+
+        <a id="strava-view" class="strava-view center" href="https://www.strava.com/athlete/training" target="_blank" rel="noopener">View on Strava</a>
+        <button id="new-file-btn" class="link-btn" type="button">Escolher outro ano</button>
+      </section>
+    </main>
+
+    <script type="module" src="/src/retro/main.ts"></script>
+  </body>
+</html>

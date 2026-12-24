@@ -19,6 +19,7 @@ import {
   authorizeUrl,
   exchangeCode,
   listActivities,
+  listYearRuns,
   refresh,
   revoke,
   type StravaCredentials,
@@ -36,6 +37,9 @@ export interface Env {
 }
 
 const PER_PAGE = 20;
+
+/** Páginas para onde o login pode voltar (lista fechada: nada de redirecionar para endereço vindo da URL). */
+const RETURN_PATHS: Record<string, string> = { retrospectiva: '/retrospectiva' };
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -71,18 +75,23 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
   if (!creds) return json({ error: 'nao-configurado' }, 503);
 
   if (path === '/api/strava/login' && request.method === 'GET') {
-    const state = crypto.randomUUID();
+    // a página de volta viaja dentro do `state`, que já é conferido com o cookie no callback
+    const from = url.searchParams.get('volta') ?? '';
+    const state = crypto.randomUUID() + (Object.hasOwn(RETURN_PATHS, from) ? `.${from}` : '');
     const target = authorizeUrl(creds.clientId, `${origin}/api/strava/callback`, state);
     return redirect(target, [stateCookie(state, secure)]);
   }
 
   if (path === '/api/strava/callback' && request.method === 'GET') {
+    const savedState = readCookie(request, STATE_COOKIE);
+    const from = savedState?.split('.')[1] ?? '';
+    const backPath = Object.hasOwn(RETURN_PATHS, from) ? RETURN_PATHS[from] : '/';
     const back = (status: string, cookies: string[] = []) =>
-      redirect(`${origin}/?strava=${status}`, [clearStateCookie(secure), ...cookies]);
+      redirect(`${origin}${backPath}?strava=${status}`, [clearStateCookie(secure), ...cookies]);
     if (url.searchParams.get('error')) return back('negado');
     const state = url.searchParams.get('state');
     const code = url.searchParams.get('code');
-    if (!state || !code || state !== readCookie(request, STATE_COOKIE)) return back('erro');
+    if (!state || !code || state !== savedState) return back('erro');
     const { session, scope } = await exchangeCode(creds, code);
     if (!scope.includes('activity:read')) return back('sem-permissao');
     return back('conectado', [sessionCookie(await seal(session, secret(env)), secure)]);
@@ -102,6 +111,13 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/api/strava/activities' && request.method === 'GET') {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     return json(await listActivities(session, page, PER_PAGE), 200, cookies);
+  }
+
+  if (path === '/api/strava/runs' && request.method === 'GET') {
+    const year = Number(url.searchParams.get('year'));
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) return json({ error: 'ano-invalido' }, 400);
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    return json(await listYearRuns(session, year, page), 200, cookies);
   }
 
   const track = path.match(/^\/api\/strava\/activities\/(\d+)\/track$/);

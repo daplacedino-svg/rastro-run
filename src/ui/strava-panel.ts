@@ -3,6 +3,7 @@
 import type { RawTrack } from '../parsers';
 import { formatKm } from '../overlay/hud';
 import {
+  OAUTH_MESSAGES,
   STRAVA_LOGIN_URL,
   StravaClientError,
   errorMessage,
@@ -15,12 +16,6 @@ import {
 import { polylineToSvgPath } from '../strava/polyline';
 
 const BETA_KEY = 'rr-strava-beta';
-
-const OAUTH_MESSAGES: Record<string, string> = {
-  negado: 'Você não autorizou o acesso ao Strava.',
-  'sem-permissao': 'Para gerar o vídeo, é preciso permitir o acesso às suas atividades.',
-  erro: 'Não foi possível conectar com o Strava. Tente de novo.',
-};
 
 const SPORT_LABELS: Record<string, string> = {
   Run: 'Corrida',

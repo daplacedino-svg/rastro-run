@@ -74,6 +74,33 @@ export async function fetchTrack(activity: StravaActivity): Promise<RawTrack> {
   };
 }
 
+/** Corrida na retrospectiva; `polyline` é null quando não há GPS (esteira). */
+export interface YearRun {
+  id: number;
+  startDateLocal: string;
+  distance: number;
+  movingTime: number;
+  elevationGain: number;
+  polyline: string | null;
+}
+
+/** Teto de segurança: 20 páginas × 200 = 4.000 atividades no ano. */
+const MAX_YEAR_PAGES = 20;
+
+/** Todas as corridas do ano, em ordem cronológica. */
+export async function fetchYearRuns(year: number, onProgress: (found: number) => void): Promise<YearRun[]> {
+  const byId = new Map<number, YearRun>();
+  for (let page = 1; page <= MAX_YEAR_PAGES; page++) {
+    const { runs, hasMore } = await call<{ runs: YearRun[]; hasMore: boolean }>(
+      `/api/strava/runs?year=${year}&page=${page}`,
+    );
+    for (const r of runs) byId.set(r.id, r);
+    onProgress(byId.size);
+    if (!hasMore) break;
+  }
+  return [...byId.values()].sort((a, b) => a.startDateLocal.localeCompare(b.startDateLocal));
+}
+
 export function logout() {
   return call<{ ok: boolean }>('/api/strava/logout', { method: 'POST' });
 }
@@ -81,6 +108,13 @@ export function logout() {
 export function activityUrl(id: number): string {
   return `https://www.strava.com/activities/${id}`;
 }
+
+/** Resultado do login que volta em `?strava=` na URL. */
+export const OAUTH_MESSAGES: Record<string, string> = {
+  negado: 'Você não autorizou o acesso ao Strava.',
+  'sem-permissao': 'Para gerar o vídeo, é preciso permitir o acesso às suas atividades.',
+  erro: 'Não foi possível conectar com o Strava. Tente de novo.',
+};
 
 /** Mensagem amigável para cada erro do Worker. */
 export function errorMessage(code: string): string {

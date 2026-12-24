@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => ({
       input: {
         main: 'index.html',
         'como-exportar': 'como-exportar.html',
+        retrospectiva: 'retrospectiva.html',
       },
     },
   },

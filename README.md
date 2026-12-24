@@ -25,6 +25,7 @@ de certificado (é autoassinado). Outra opção é usar a URL publicada no Cloud
 ## Páginas
 
 - `index.html`: o app (upload → prévia → vídeo).
+- `retrospectiva.html`: a retrospectiva do ano (no ar em `/retrospectiva`).
 - `como-exportar.html`: passo a passo para baixar o GPX/FIT/TCX no celular (Strava, Garmin, Coros,
   Suunto, Polar, Apple Watch). No ar, fica em `/como-exportar`, e dá para abrir direto num app com
   âncora: `/como-exportar#garmin`. Os menus dos apps mudam com o tempo, então revise de vez em quando.
@@ -47,6 +48,26 @@ de certificado (é autoassinado). Outra opção é usar a URL publicada no Cloud
    - **Fallback MediaRecorder** → grava o canvas em tempo real (MP4 ou WebM, conforme o navegador).
 
 > O `mp4-muxer` foi descontinuado pelo autor em favor do Mediabunny, por isso usamos o Mediabunny.
+
+## Retrospectiva do ano
+
+Em `/retrospectiva`, a pessoa conecta o Strava, escolhe o ano e recebe um vídeo com 12 quadrantes (um por
+mês). Os percursos se desenham em ordem cronológica, empilhados no seu mês, e o contador soma os km. O mês em
+andamento fica laranja e, quando termina, vai para o cinza. As luzinhas que desenham os percursos são
+contínuas (`src/retro/lights.ts`): terminam um e voam até o começo do próximo, inclusive para o mês seguinte. O código
+fica em `src/retro/` e os ajustes em `src/retro/config.ts`.
+
+- **Dados:** `/api/strava/runs?year=AAAA&page=N` usa o traçado resumido que já vem na lista de atividades, até
+  200 por chamada. Um ano comum gasta 2 a 3 chamadas do limite do Strava, e não uma por corrida.
+- **O que entra:** `Run`, `TrailRun` e `VirtualRun` (`RUN_TYPES` em `worker/strava.ts`). Corrida sem GPS soma
+  nos totais, mas não tem desenho.
+- **Tamanho dos desenhos:** cada percurso é ampliado até caber no quadrante, sem escala comum entre eles.
+- **Fechamento** (`src/retro/globe.ts`): os percursos se soltam da grade e formam um globo girando, e o
+  bonequinho comemora ao lado do total. É projeção feita à mão no Canvas 2D; os tempos ficam em `RETRO.globe`.
+- **Abertura:** não tem. O primeiro quadro já mostra janeiro sendo desenhado, para prender quem está rolando o feed.
+- **Duração:** de 13 a 23 s, conforme o número de corridas.
+- **Sem mapa:** é só Canvas 2D, então a página não carrega o MapLibre. A prévia e a exportação
+  (`src/ui/studio.ts`, `src/export`) são as mesmas do sobrevoo, pela interface `FrameSource`.
 
 ## Parâmetros
 
@@ -94,8 +115,11 @@ direto da API, sem precisar de arquivo. O código fica em `worker/` (servidor) e
 
 - **Sem banco de dados:** os tokens do Strava ficam num cookie `HttpOnly` criptografado (AES-GCM)
   que só o Worker lê. O trajeto passa pelo Worker e não é guardado.
+- **Volta do login:** `/login?volta=retrospectiva` devolve a pessoa para a retrospectiva (lista fechada em
+  `RETURN_PATHS`, no `worker/index.ts`).
 - **Permissão pedida:** `activity:read_all`, que inclui atividades "Só você".
 - **Endpoints:** `/api/strava/status`, `/login`, `/callback`, `/activities?page=N`,
+  `/runs?year=AAAA&page=N`,
   `/activities/:id/track` e `/logout` (este revoga a autorização no Strava).
 - **Quando o botão aparece:** com o Strava configurado **e** `STRAVA_PUBLIC=true`. Com `false`, só aparece
   abrindo o site com `?strava-beta=1` (vale para aquele navegador; `?strava-beta=0` desliga).

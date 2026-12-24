@@ -604,3 +604,35 @@ h1 {
   min-height: 46px;
   font-size: 15px;
 }
+
+/* ---- retrospectiva ---- */
+.retro-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.retro-link span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.year-select {
+  min-height: 54px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 17px;
+}
+.strava-view.center {
+  align-self: center;
+}

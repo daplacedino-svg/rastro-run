@@ -1,9 +1,9 @@
 import { VIDEO } from '../config';
-import { renderFrameFast, type Scene } from './scene';
+import type { FrameSource } from './frame-source';
 
 /** Prévia em tempo real, desenhada no mesmo canvas que vai para o vídeo. */
 export class Preview {
-  private scene: Scene | null = null;
+  private source: FrameSource | null = null;
   private frame = 0;
   private playing = false;
   private raf = 0;
@@ -12,28 +12,28 @@ export class Preview {
 
   constructor(private readonly onFrame: (frame: number, total: number, playing: boolean) => void) {}
 
-  private boundMaps = new WeakSet<object>();
+  private bound = new WeakSet<object>();
   private drawing = false;
 
-  setScene(scene: Scene): void {
+  setSource(source: FrameSource): void {
     this.pause();
-    this.scene = scene;
-    const map = scene.rmap.map;
-    if (!this.boundMaps.has(map)) {
-      this.boundMaps.add(map);
+    this.source = source;
+    const live = source.live;
+    if (live && !this.bound.has(live.key)) {
+      this.bound.add(live.key);
       // Com a prévia parada, tiles que chegam depois fazem o MapLibre redesenhar sozinho;
       // aproveita esse render para atualizar o canvas da prévia.
-      map.on('render', () => {
-        const s = this.scene;
-        if (!s || s.rmap.map !== map || this.playing || this.suspended || this.drawing) return;
-        s.compositor.draw(s.path, s.route, this.frame, s.stats);
+      live.subscribe(() => {
+        const current = this.source?.live;
+        if (current?.key !== live.key || this.playing || this.suspended || this.drawing) return;
+        current.redraw(this.frame);
       });
     }
     this.show(0);
   }
 
   get total(): number {
-    return this.scene?.path.frames.length ?? 0;
+    return this.source?.total ?? 0;
   }
 
   get isPlaying(): boolean {
@@ -41,11 +41,11 @@ export class Preview {
   }
 
   show(frame: number): void {
-    if (!this.scene || this.suspended) return;
+    if (!this.source || this.suspended) return;
     this.frame = Math.max(0, Math.min(this.total - 1, frame));
     this.drawing = true;
     try {
-      renderFrameFast(this.scene, this.frame);
+      this.source.renderFast(this.frame);
     } finally {
       this.drawing = false;
     }
@@ -53,7 +53,7 @@ export class Preview {
   }
 
   play(): void {
-    if (!this.scene || this.playing || this.suspended) return;
+    if (!this.source || this.playing || this.suspended) return;
     if (this.frame >= this.total - 1) this.frame = 0;
     this.playing = true;
     this.startedAt = performance.now() - (this.frame / VIDEO.fps) * 1000;
@@ -75,10 +75,10 @@ export class Preview {
   pause(): void {
     this.playing = false;
     cancelAnimationFrame(this.raf);
-    if (this.scene) this.onFrame(this.frame, this.total, false);
+    if (this.source) this.onFrame(this.frame, this.total, false);
   }
 
-  /** A exportação assume o mapa; a prévia fica congelada até `resume`. */
+  /** A exportação assume o canvas; a prévia fica congelada até `resume`. */
   suspend(): void {
     this.pause();
     this.suspended = true;

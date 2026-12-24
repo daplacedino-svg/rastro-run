@@ -1,6 +1,6 @@
 import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, canEncodeVideo } from 'mediabunny';
 import { VIDEO } from '../config';
-import { renderFrameExact, type Scene } from '../render/scene';
+import type { FrameSource } from '../render/frame-source';
 import type { ExportProgress } from './types';
 
 export async function webCodecsSupported(): Promise<boolean> {
@@ -17,7 +17,7 @@ export async function webCodecsSupported(): Promise<boolean> {
  * e o encoder, então o vídeo sai liso mesmo num celular lento (só demora mais).
  */
 export async function exportWithWebCodecs(
-  scene: Scene,
+  frames: FrameSource,
   onProgress: (p: ExportProgress) => void,
   signal: AbortSignal,
 ): Promise<Blob> {
@@ -25,7 +25,7 @@ export async function exportWithWebCodecs(
     format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
     target: new BufferTarget(),
   });
-  const source = new CanvasSource(scene.compositor.canvas, {
+  const source = new CanvasSource(frames.canvas, {
     codec: 'avc',
     bitrate: VIDEO.bitrate,
     keyFrameInterval: 2,
@@ -34,11 +34,11 @@ export async function exportWithWebCodecs(
   output.addVideoTrack(source, { frameRate: VIDEO.fps });
   await output.start();
 
-  const total = scene.path.frames.length;
+  const total = frames.total;
   try {
     for (let i = 0; i < total; i++) {
       signal.throwIfAborted();
-      await renderFrameExact(scene, i);
+      await frames.renderExact(i);
       await source.add(i / VIDEO.fps, 1 / VIDEO.fps);
       onProgress({ frame: i + 1, total });
     }

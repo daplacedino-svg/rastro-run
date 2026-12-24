@@ -1,5 +1,5 @@
 import { VIDEO } from '../config';
-import { renderFrameFast, type Scene } from '../render/scene';
+import type { FrameSource } from '../render/frame-source';
 import type { ExportProgress } from './types';
 
 const MIME_CANDIDATES = [
@@ -21,14 +21,14 @@ export function mediaRecorderMime(): string | null {
  * (pré-carregamento), porque aqui não dá para esperar a rede no meio do quadro.
  */
 export async function exportWithMediaRecorder(
-  scene: Scene,
+  frames: FrameSource,
   onProgress: (p: ExportProgress) => void,
   signal: AbortSignal,
 ): Promise<{ blob: Blob; mime: string }> {
   const mime = mediaRecorderMime();
   if (!mime) throw new Error('Este navegador não consegue gravar vídeo.');
 
-  const canvas = scene.compositor.canvas;
+  const canvas = frames.canvas;
   const stream = canvas.captureStream(VIDEO.fps);
   const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: VIDEO.bitrate });
   const chunks: Blob[] = [];
@@ -37,8 +37,8 @@ export async function exportWithMediaRecorder(
   };
   const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
 
-  const total = scene.path.frames.length;
-  renderFrameFast(scene, 0);
+  const total = frames.total;
+  frames.renderFast(0);
   recorder.start(1000);
   const t0 = performance.now();
 
@@ -60,7 +60,7 @@ export async function exportWithMediaRecorder(
       }
       if (f !== last) {
         last = f;
-        renderFrameFast(scene, f);
+        frames.renderFast(f);
         onProgress({ frame: f + 1, total });
       }
       setTimeout(tick, Math.max(0, (f + 1) * frameMs - (performance.now() - t0)));
