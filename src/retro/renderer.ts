@@ -42,6 +42,7 @@ export class RetroRenderer implements FrameSource {
     this.lights = buildLights(data.runs, data.drawSec);
     this.globe = new Globe(
       data.runs,
+      data.longest,
       (month) => this.runAlpha(month),
       (month) => this.greyness(month, data.outroStart),
     );
@@ -66,6 +67,7 @@ export class RetroRenderer implements FrameSource {
     this.drawRuns(t);
     this.drawHeader();
     this.drawCounter(t);
+    this.drawHeroCaption(t - data.outroStart);
 
     drawConfetti(ctx, W / 2, RETRO.counter.baseline - 90, t - data.outroStart);
   }
@@ -260,6 +262,32 @@ export class RetroRenderer implements FrameSource {
     ctx.restore();
 
     this.drawRunner(t, left + runnerW * 0.42, baseline + 4);
+  }
+
+  /** Legenda da maior corrida, que explica o percurso laranja do globo. */
+  private drawHeroCaption(outro: number): void {
+    const { longest, runs } = this.data;
+    const { x, top, appearAtSec, appearDurSec } = RETRO.heroCaption;
+    const alpha = clamp01((outro - appearAtSec) / appearDurSec);
+    if (!longest || alpha <= 0) return;
+    // se a mais longa do ano foi na esteira, o destaque é só a mais longa com desenho
+    const isLongest = runs.every((r) => r.distance <= longest.distance);
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = STYLE.routeColor;
+    ctx.font = `700 28px ${STYLE.font}`;
+    ctx.fillText(isLongest ? 'Maior corrida' : 'Maior percurso', x, top + 28);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 54px ${STYLE.font}`;
+    ctx.fillText(`${km1.format(longest.distance / 1000)} km`, x, top + 82);
+    ctx.globalAlpha = alpha * 0.75;
+    ctx.font = `600 28px ${STYLE.font}`;
+    const day = longest.day === 1 ? '1º' : String(longest.day);
+    ctx.fillText(`${day} de ${MONTHS[longest.month].toLowerCase()}`, x, top + 120);
+    ctx.restore();
   }
 
   /** Corre ao lado do contador e comemora assim que a última corrida do ano termina. */

@@ -17,6 +17,8 @@ interface Patch {
   /** desenho completo, usado enquanto ele ainda está na grade; null nas cópias */
   shape: Shape | null;
   month: number;
+  /** a maior corrida do ano, em destaque */
+  hero: boolean;
   /** segundos depois do início do fechamento em que ele se solta da grade */
   leaveAt: number;
 }
@@ -31,7 +33,7 @@ const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) ** 2);
 /** Mistura duas cores "#rrggbb". */
 function mixColor(a: string, b: string, k: number): string {
   const part = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
-  return `rgb(${[1, 3, 5].map((i) => Math.round(lerp(part(a, i), part(b, i), k))).join(', ')})`;
+  return `#${[1, 3, 5].map((i) => Math.round(lerp(part(a, i), part(b, i), k)).toString(16).padStart(2, '0')).join('')}`;
 }
 
 function fullPath({ xs, ys }: Shape): Path2D {
@@ -46,6 +48,7 @@ export class Globe {
 
   constructor(
     runs: RetroRun[],
+    longest: RetroRun | null,
     flatAlpha: (month: number) => number,
     /** quanto cada mês já estava cinza quando o fechamento começou (0..1) */
     private readonly greyAtStart: (month: number) => number,
@@ -58,17 +61,21 @@ export class Globe {
     const n = drawn.length;
     // Cada percurso cobre um pedaço da esfera, com um pouco de sobreposição entre vizinhos.
     const reach = Math.min(G.maxReach, Math.max(G.minReach, (2 * G.overlap) / Math.sqrt(n)));
-    drawn.forEach(({ shape, month }, i) => {
-      const flat = resample(shape, POINTS);
-      const center = fibonacci(i, n);
+    drawn.forEach((run, i) => {
+      const { shape, month } = run;
+      const hero = i < originals && run === longest;
+      const flat = resample(shape, hero ? POINTS * 3 : POINTS);
+      // a maior corrida fica onde o giro a traz para a frente; as outras se espalham por igual
+      const center = hero ? rotation(-spin(G.heroFrontSec))(FRONT) : fibonacci(i, n);
       this.patches.push({
         flat,
-        sphere: wrap(flat, center, reach),
+        sphere: wrap(flat, center, hero ? Math.max(reach, G.hero.reach) : reach),
         center,
         // a cópia sai de dentro do original, então começa invisível
         flatAlpha: i < originals ? flatAlpha(month) : 0,
         shape: i < originals ? shape : null,
         month,
+        hero,
         leaveAt: (G.staggerSec * (i % originals)) / originals,
       });
     });
@@ -76,26 +83,31 @@ export class Globe {
 
   /** `t` = segundos desde o início do fechamento. */
   draw(ctx: CanvasRenderingContext2D, t: number): void {
-    const turn = rotation(G.spinSpeed * t);
+    const turn = rotation(spin(t));
     this.drawBody(ctx, clamp01((t - 0.4) / 1.2));
 
     const back = new Path2D();
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = STYLE.routeColor;
+    ctx.strokeStyle = G.lineColor;
     ctx.globalCompositeOperation = 'lighter';
     const fronts: { path: Path2D; alpha: number; width: number; color: string }[] = [];
-    const relight = clamp01(t / G.relightSec);
-    const colors = Array.from({ length: 12 }, (_, m) =>
-      mixColor(STYLE.routeColor, RETRO.doneLineColor, this.greyAtStart(m) * (1 - relight)),
-    );
+    const recolor = clamp01(t / G.recolorSec);
+    const colorsTo = (target: string) =>
+      Array.from({ length: 12 }, (_, m) =>
+        mixColor(mixColor(STYLE.routeColor, RETRO.doneLineColor, this.greyAtStart(m)), target, recolor),
+      );
+    const colors = colorsTo(G.lineColor);
+    const heroColors = colorsTo(STYLE.routeColor);
+    let hero: { front: Path2D; back: Path2D; m: number; color: string } | null = null;
 
     for (const p of this.patches) {
       const m = easeInOut(clamp01((t - p.leaveAt) / G.flySec));
-      const color = colors[p.month];
+      const color = (p.hero ? heroColors : colors)[p.month];
       if (m === 0) {
-        if (p.shape) fronts.push({ path: fullPath(p.shape), alpha: p.flatAlpha, width: RETRO.lineWidth, color });
+        if (p.hero) hero = { front: fullPath(p.shape!), back: new Path2D(), m, color };
+        else if (p.shape) fronts.push({ path: fullPath(p.shape), alpha: p.flatAlpha, width: RETRO.lineWidth, color });
         continue;
       }
       // redemoinho durante o voo: gira em torno do centro do globo e volta a zero na chegada
@@ -103,6 +115,7 @@ export class Globe {
       const cos = Math.cos(swirl);
       const sin = Math.sin(swirl);
       const front = new Path2D();
+      const behind = p.hero ? new Path2D() : back;
       let px = 0;
       let py = 0;
       let pz = 0;
@@ -116,7 +129,7 @@ export class Globe {
         if (i) {
           // no voo a linha inteira aparece; o verso só escurece quando a esfera já está formada
           const now = m > 0.85 && sz + pz < 0 ? 2 : 1;
-          const path = now === 1 ? front : back;
+          const path = now === 1 ? front : behind;
           if (side !== now) path.moveTo(px, py);
           path.lineTo(x, y);
           side = now;
@@ -124,6 +137,10 @@ export class Globe {
         px = x;
         py = y;
         pz = sz;
+      }
+      if (p.hero) {
+        hero = { front, back: behind, m, color };
+        continue;
       }
       const facing = clamp01(turn(p.center)[2]);
       fronts.push({
@@ -142,6 +159,19 @@ export class Globe {
       ctx.lineWidth = f.width;
       ctx.strokeStyle = f.color;
       ctx.stroke(f.path);
+    }
+    if (hero) {
+      // por cima de tudo, mais grossa e com brilho
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = hero.color;
+      ctx.lineWidth = lerp(RETRO.lineWidth, G.hero.lineWidth, hero.m);
+      ctx.globalAlpha = 0.22;
+      ctx.stroke(hero.back);
+      ctx.globalAlpha = 1;
+      ctx.stroke(hero.front);
+      ctx.globalAlpha = 0.2 * hero.m;
+      ctx.lineWidth = G.hero.glowWidth;
+      ctx.stroke(hero.front);
     }
     ctx.restore();
   }
@@ -171,6 +201,14 @@ export class Globe {
   }
 }
 
+/** Ângulo do globo: rápido enquanto se forma, depois devagar com a maior corrida de frente. */
+function spin(t: number): number {
+  const { spinSpeed: fast, slowSpeed: slow, slowFromSec: from, slowDownSec: d } = G;
+  if (t <= from) return fast * t;
+  const k = Math.min(t - from, d);
+  return fast * from + fast * k + ((slow - fast) * k * k) / (2 * d) + slow * Math.max(0, t - from - d);
+}
+
 /** Giro em torno de um eixo um pouco inclinado para quem assiste, como um globo de mesa. */
 function rotation(angle: number): (v: Vec) => Vec {
   const [ax, ay, az] = AXIS;
@@ -185,6 +223,8 @@ function rotation(angle: number): (v: Vec) => Vec {
     ];
   };
 }
+/** direção de quem assiste, um pouco acima do centro */
+const FRONT: Vec = [0, 0.1, Math.sqrt(1 - 0.1 * 0.1)];
 const AXIS: Vec = [0, -Math.cos(G.axisTilt), Math.sin(G.axisTilt)];
 
 /** `n` pontos espalhados por igual na esfera. */

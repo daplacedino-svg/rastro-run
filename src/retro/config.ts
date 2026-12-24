@@ -48,8 +48,10 @@ export const RETRO = {
     y: 840,
     radius: 405,
     lineWidth: 3,
-    /** a grade volta a ficar laranja enquanto os percursos se soltam, um atrás do outro */
-    relightSec: 0.4,
+    /** tudo fica cinza e só a maior corrida do ano acende em laranja, enquanto os percursos se soltam */
+    recolorSec: 0.4,
+    lineColor: '#626875',
+    hero: { lineWidth: 8, glowWidth: 26, reach: 0.62 },
     staggerSec: 0.7,
     flySec: 0.95,
     /** tamanho de cada percurso na esfera (radianos do centro à borda) */
@@ -58,9 +60,17 @@ export const RETRO = {
     minReach: 0.16,
     maxReach: 0.7,
     axisTilt: 0.4,
-    /** radianos por segundo */
-    spinSpeed: 1.1,
+    /** giro em radianos por segundo: desacelera até passar devagar com a maior corrida de frente */
+    spinSpeed: 1.5,
+    slowSpeed: 0.3,
+    slowFromSec: 2.3,
+    slowDownSec: 1.2,
+    /** quando a maior corrida fica bem de frente */
+    heroFrontSec: 4.8,
   },
+
+  /** distância e data da maior corrida, no canto ao lado do globo; tempos desde o início do fechamento */
+  heroCaption: { x: 56, top: 366, appearAtSec: 1.9, appearDurSec: 0.4 },
 
   /** contador do ano */
   counter: { baseline: 1494, size: 124, subBaseline: 1546, subSize: 34 },

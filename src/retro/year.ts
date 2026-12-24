@@ -14,6 +14,7 @@ export interface Shape {
 export interface RetroRun {
   /** 0 = janeiro */
   month: number;
+  day: number;
   distance: number;
   /** null = sem GPS (esteira): soma no contador, mas não tem desenho */
   shape: Shape | null;
@@ -37,6 +38,8 @@ export interface RetroYear {
   drawSec: number;
   outroStart: number;
   durationSec: number;
+  /** a mais longa entre as que têm desenho: é a que fica laranja no globo */
+  longest: RetroRun | null;
   totals: { distance: number; movingTime: number; elevationGain: number };
 }
 
@@ -56,7 +59,7 @@ export function buildYear(year: number, source: YearRun[]): RetroYear {
     const shape = r.polyline ? toShape(decodePolyline(r.polyline), month) : null;
     perMonth[month]++;
     if (shape) shapesPerMonth[month]++;
-    return { month, distance: r.distance, shape, start: 0 };
+    return { month, day: Number(r.startDateLocal.slice(8, 10)), distance: r.distance, shape, start: 0 };
   });
 
   const { baseSec, perSqrtRunSec, minSec, maxSec } = RETRO.fill;
@@ -99,6 +102,10 @@ export function buildYear(year: number, source: YearRun[]): RetroYear {
     drawSec,
     outroStart,
     durationSec: outroStart + RETRO.outroSec,
+    longest: runs.reduce<RetroRun | null>(
+      (best, r) => (r.shape && r.distance > (best?.distance ?? -1) ? r : best),
+      null,
+    ),
     totals: {
       distance: sum(source, (r) => r.distance),
       movingTime: sum(source, (r) => r.movingTime),
