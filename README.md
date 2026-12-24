@@ -174,7 +174,8 @@ A configuração fica em `wrangler.jsonc`, que publica a pasta `dist/` no domín
 Variáveis do Vite (`VITE_*`, como o token do Mapbox) entram no build. Configure-as em
 **Settings → Build → Variables and secrets** do Worker, e não nas variáveis de runtime.
 
-`public/_headers` define o cache dos assets com hash.
+`public/_headers` define o cache dos assets: o navegador confirma com o servidor a cada visita, para não guardar
+um 404 recebido no meio de uma publicação.
 
 Para publicar direto do seu computador (opcional): `npm run build && npx wrangler deploy`.
 

@@ -1,5 +1,8 @@
+# Sem "immutable": esta regra vale também para respostas 404. Durante uma publicação, parte dos servidores
+# ainda não tem os arquivos novos, e o navegador guardaria o erro por um ano. Assim ele confirma com o
+# servidor a cada visita (resposta 304, sem baixar de novo).
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 /samples/*
   Cache-Control: public, max-age=3600
