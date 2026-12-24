@@ -40,7 +40,11 @@ export class RetroRenderer implements FrameSource {
     canvas.height = H;
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.lights = buildLights(data.runs, data.drawSec);
-    this.globe = new Globe(data.runs, (month) => this.runAlpha(month));
+    this.globe = new Globe(
+      data.runs,
+      (month) => this.runAlpha(month),
+      (month) => this.greyness(month, data.outroStart),
+    );
     this.total = Math.round(data.durationSec * VIDEO.fps);
   }
 
@@ -63,7 +67,7 @@ export class RetroRenderer implements FrameSource {
     this.drawHeader();
     this.drawCounter(t);
 
-    drawConfetti(ctx, W / 2, RETRO.counter.baseline - 90, t - data.outroStart - RETRO.globe.celebrateSec - 0.1);
+    drawConfetti(ctx, W / 2, RETRO.counter.baseline - 90, t - data.outroStart);
   }
 
   private drawHeader(): void {
@@ -86,7 +90,7 @@ export class RetroRenderer implements FrameSource {
 
   private drawLabels(t: number): void {
     const { ctx, data } = this;
-    const reveal = 1 - clamp01((t - data.outroStart - 0.2) / 0.5); // saem quando o globo começa a se formar
+    const reveal = 1 - clamp01((t - data.outroStart) / 0.4); // saem quando o globo começa a se formar
     if (reveal <= 0) return;
     ctx.save();
     ctx.textAlign = 'center';
@@ -116,11 +120,11 @@ export class RetroRenderer implements FrameSource {
     const { ctx, data } = this;
     const { runs, drawSec } = data;
     const outro = t - data.outroStart;
-    if (outro >= RETRO.globe.leaveSec) {
+    if (outro >= 0) {
       this.globe.draw(ctx, outro);
+      this.drawLights(t); // a última luz ainda está se apagando
       return;
     }
-    const relight = clamp01(outro / RETRO.globe.relightSec);
     const doneAt = (r: RetroRun) => r.start + drawSec;
 
     // Camada dos prontos: só acrescenta; se a prévia voltou no tempo, refaz do zero.
@@ -138,7 +142,7 @@ export class RetroRenderer implements FrameSource {
     // cada mês mistura as duas versões conforme vai ficando cinza
     for (let m = 0; m < 12; m++) {
       const { x, y, w, h } = cellRect(m);
-      const grey = this.greyness(m, t) * (1 - relight);
+      const grey = this.greyness(m, t);
       for (const [layer, alpha] of [[this.grey, grey], [this.orange, 1 - grey]] as const) {
         if (alpha <= 0) continue;
         ctx.globalAlpha = alpha;
@@ -258,10 +262,10 @@ export class RetroRenderer implements FrameSource {
     this.drawRunner(t, left + runnerW * 0.42, baseline + 4);
   }
 
-  /** Corre ao lado do contador o ano todo e comemora quando o globo se forma. */
+  /** Corre ao lado do contador e comemora assim que a última corrida do ano termina. */
   private drawRunner(t: number, x: number, y: number): void {
     const { ctx, data, sprites } = this;
-    const party = t - data.outroStart - RETRO.globe.celebrateSec;
+    const party = t - data.outroStart;
     const frames = party >= 0 ? sprites.celebrate : sprites.run;
     const cycle = party >= 0 ? party / 0.85 : t * STYLE.strideHz;
     const sprite = frames[Math.floor((cycle % 1) * frames.length) % frames.length];

@@ -2,7 +2,6 @@
 // Projeção feita à mão no Canvas 2D (são só linhas), então a página não precisa de biblioteca 3D.
 
 import { STYLE } from '../config';
-import { easeInOutCubic } from '../render/timeline';
 import { RETRO } from './config';
 import type { RetroRun, Shape } from './year';
 
@@ -15,6 +14,9 @@ interface Patch {
   sphere: Vec[];
   center: Vec;
   flatAlpha: number;
+  /** desenho completo, usado enquanto ele ainda está na grade; null nas cópias */
+  shape: Shape | null;
+  month: number;
   /** segundos depois do início do fechamento em que ele se solta da grade */
   leaveAt: number;
 }
@@ -23,11 +25,31 @@ const G = RETRO.globe;
 const POINTS = 56; // por percurso: suficiente para o tamanho que ele tem no globo
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+/** arranca mais rápido que a cúbica, para o movimento aparecer já nos primeiros quadros */
+const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) ** 2);
+
+/** Mistura duas cores "#rrggbb". */
+function mixColor(a: string, b: string, k: number): string {
+  const part = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
+  return `rgb(${[1, 3, 5].map((i) => Math.round(lerp(part(a, i), part(b, i), k))).join(', ')})`;
+}
+
+function fullPath({ xs, ys }: Shape): Path2D {
+  const path = new Path2D();
+  path.moveTo(xs[0], ys[0]);
+  for (let i = 1; i < xs.length; i++) path.lineTo(xs[i], ys[i]);
+  return path;
+}
 
 export class Globe {
   private readonly patches: Patch[] = [];
 
-  constructor(runs: RetroRun[], flatAlpha: (month: number) => number) {
+  constructor(
+    runs: RetroRun[],
+    flatAlpha: (month: number) => number,
+    /** quanto cada mês já estava cinza quando o fechamento começou (0..1) */
+    private readonly greyAtStart: (month: number) => number,
+  ) {
     const drawn = runs.filter((r): r is RetroRun & { shape: Shape } => !!r.shape);
     if (!drawn.length) return;
     // Ano com poucas corridas: os percursos se repetem até cobrir a esfera.
@@ -45,15 +67,17 @@ export class Globe {
         center,
         // a cópia sai de dentro do original, então começa invisível
         flatAlpha: i < originals ? flatAlpha(month) : 0,
-        leaveAt: G.leaveSec + (G.staggerSec * (i % originals)) / originals,
+        shape: i < originals ? shape : null,
+        month,
+        leaveAt: (G.staggerSec * (i % originals)) / originals,
       });
     });
   }
 
-  /** `t` = segundos desde o início do fechamento (a partir de `G.leaveSec`). */
+  /** `t` = segundos desde o início do fechamento. */
   draw(ctx: CanvasRenderingContext2D, t: number): void {
     const turn = rotation(G.spinSpeed * t);
-    this.drawBody(ctx, clamp01((t - G.leaveSec - 0.4) / 1.2));
+    this.drawBody(ctx, clamp01((t - 0.4) / 1.2));
 
     const back = new Path2D();
     ctx.save();
@@ -61,10 +85,19 @@ export class Globe {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = STYLE.routeColor;
     ctx.globalCompositeOperation = 'lighter';
-    const fronts: { path: Path2D; alpha: number; width: number }[] = [];
+    const fronts: { path: Path2D; alpha: number; width: number; color: string }[] = [];
+    const relight = clamp01(t / G.relightSec);
+    const colors = Array.from({ length: 12 }, (_, m) =>
+      mixColor(STYLE.routeColor, RETRO.doneLineColor, this.greyAtStart(m) * (1 - relight)),
+    );
 
     for (const p of this.patches) {
-      const m = easeInOutCubic(clamp01((t - p.leaveAt) / G.flySec));
+      const m = easeInOut(clamp01((t - p.leaveAt) / G.flySec));
+      const color = colors[p.month];
+      if (m === 0) {
+        if (p.shape) fronts.push({ path: fullPath(p.shape), alpha: p.flatAlpha, width: RETRO.lineWidth, color });
+        continue;
+      }
       // redemoinho durante o voo: gira em torno do centro do globo e volta a zero na chegada
       const swirl = Math.sin(Math.PI * m) * 0.7;
       const cos = Math.cos(swirl);
@@ -97,6 +130,7 @@ export class Globe {
         path: front,
         alpha: lerp(p.flatAlpha, 0.45 + 0.5 * facing, m),
         width: lerp(RETRO.lineWidth, G.lineWidth, m),
+        color,
       });
     }
 
@@ -106,6 +140,7 @@ export class Globe {
     for (const f of fronts) {
       ctx.globalAlpha = f.alpha;
       ctx.lineWidth = f.width;
+      ctx.strokeStyle = f.color;
       ctx.stroke(f.path);
     }
     ctx.restore();

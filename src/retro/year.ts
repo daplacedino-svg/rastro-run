@@ -47,8 +47,7 @@ export function cellRect(month: number) {
   return { x: left + (month % cols) * w, y: top + Math.floor(month / cols) * h, w, h };
 }
 
-/** `now` limita o ano corrente: os meses que ainda não chegaram não gastam tempo de vídeo. */
-export function buildYear(year: number, source: YearRun[], now = new Date()): RetroYear {
+export function buildYear(year: number, source: YearRun[]): RetroYear {
   const perMonth = Array.from({ length: 12 }, () => 0);
   const shapesPerMonth = Array.from({ length: 12 }, () => 0);
   const runs: RetroRun[] = source.map((r) => {
@@ -65,12 +64,13 @@ export function buildYear(year: number, source: YearRun[], now = new Date()): Re
   const drawSec = Math.min(RETRO.drawSec.max, Math.max(RETRO.drawSec.min, (fillSec / Math.max(1, runs.length)) * 1.5));
 
   // Meses com mais corridas ganham mais tempo, mas não na mesma proporção.
-  const lastMonth = year === now.getFullYear() ? now.getMonth() : 11;
-  // meses vazios antes da primeira corrida não gastam tempo: o vídeo precisa abrir já desenhando
+  // Meses vazios antes da primeira corrida ou depois da última não gastam tempo: o vídeo abre já
+  // desenhando e emenda direto no fechamento.
   const firstMonth = perMonth.findIndex((n) => n > 0);
+  const lastMonth = runs.at(-1)?.month ?? 11;
   const weights = perMonth.map((n, m) => (n ? 0.8 + Math.sqrt(n) : m > firstMonth && m <= lastMonth ? 0.6 : 0));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
-  const slotsSec = fillSec - drawSec - RETRO.settleSec;
+  const slotsSec = fillSec - drawSec;
   const monthStart: number[] = [];
   const monthEnd: number[] = [];
   let t = -RETRO.prerollSec;
@@ -88,7 +88,8 @@ export function buildYear(year: number, source: YearRun[], now = new Date()): Re
     t += slot;
   }
 
-  const outroStart = fillSec - RETRO.prerollSec;
+  // exatamente quando a última corrida termina de ser desenhada
+  const outroStart = Math.max(0, ...runs.map((r) => r.start + drawSec));
   return {
     year,
     runs,

@@ -5,8 +5,11 @@ export const RETRO = {
   bg: '#0e121c',
   /** o vídeo abre no meio da ação: no primeiro quadro, janeiro já está sendo desenhado há este tempo */
   prerollSec: 0.45,
-  /** fechamento: os percursos viram um globo e o boneco comemora ao lado do total */
-  outroSec: 6.5,
+  /**
+   * Fechamento: começa no quadro em que a última corrida termina. No mesmo instante o boneco
+   * comemora e os percursos se soltam para formar o globo, sem pausa.
+   */
+  outroSec: 6,
   /** tempo para passar o ano inteiro: base + k·√corridas, com piso e teto (50 corridas ≈ 12 s) */
   fill: { baseSec: 5, perSqrtRunSec: 1, minSec: 7, maxSec: 17 },
   /** tempo para desenhar um percurso (menos corridas no ano = mais tempo para cada uma) */
@@ -45,9 +48,8 @@ export const RETRO = {
     y: 840,
     radius: 405,
     lineWidth: 3,
-    /** a grade volta a ficar laranja e então os percursos se soltam, um atrás do outro */
+    /** a grade volta a ficar laranja enquanto os percursos se soltam, um atrás do outro */
     relightSec: 0.4,
-    leaveSec: 0.5,
     staggerSec: 0.7,
     flySec: 0.95,
     /** tamanho de cada percurso na esfera (radianos do centro à borda) */
@@ -58,8 +60,6 @@ export const RETRO = {
     axisTilt: 0.4,
     /** radianos por segundo */
     spinSpeed: 1.1,
-    /** globo formado: o boneco comemora ao lado do contador */
-    celebrateSec: 2.1,
   },
 
   /** contador do ano */

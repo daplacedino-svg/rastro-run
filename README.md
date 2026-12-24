@@ -62,10 +62,10 @@ fica em `src/retro/` e os ajustes em `src/retro/config.ts`.
 - **O que entra:** `Run`, `TrailRun` e `VirtualRun` (`RUN_TYPES` em `worker/strava.ts`). Corrida sem GPS soma
   nos totais, mas não tem desenho.
 - **Tamanho dos desenhos:** cada percurso é ampliado até caber no quadrante, sem escala comum entre eles.
-- **Fechamento** (`src/retro/globe.ts`): os percursos se soltam da grade e formam um globo girando, e o
+- **Fechamento** (`src/retro/globe.ts`): no instante em que a última corrida termina, os percursos se soltam da grade e formam um globo girando, e o
   bonequinho comemora ao lado do total. É projeção feita à mão no Canvas 2D; os tempos ficam em `RETRO.globe`.
 - **Abertura:** não tem. O primeiro quadro já mostra janeiro sendo desenhado, para prender quem está rolando o feed.
-- **Duração:** de 13 a 23 s, conforme o número de corridas.
+- **Duração:** até 23 s, conforme o número de corridas.
 - **Sem mapa:** é só Canvas 2D, então a página não carrega o MapLibre. A prévia e a exportação
   (`src/ui/studio.ts`, `src/export`) são as mesmas do sobrevoo, pela interface `FrameSource`.
 
